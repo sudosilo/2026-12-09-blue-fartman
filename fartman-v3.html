@@ -20,10 +20,19 @@ canvas{border:3px solid var(--blue);border-radius:8px;background:#cfe9b0;display
 #msgBox p{margin:4px 0;font-size:15px}
 #msgBox .tap{margin-top:10px;font-weight:800;color:#5a8f12}
 #controls{position:fixed;left:0;right:0;bottom:0;height:210px;background:#fff;border-top:3px solid var(--blue);box-sizing:border-box}
-#dpad{position:absolute;left:18px;top:18px;width:174px;height:174px;border-radius:50%;background:#eaf2ff;border:3px solid var(--blue);touch-action:none}
-#dpad .arm{position:absolute;width:56px;height:56px;border-radius:12px;background:#fff;border:2px solid var(--blue);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--blue);pointer-events:none}
-#dpad .arm.on{background:var(--blue);color:#fff}
-#aU{left:56px;top:2px}#aD{left:56px;bottom:2px}#aL{left:2px;top:56px}#aR{right:2px;top:56px}
+#stick{position:absolute;left:18px;top:14px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#ffffff 0%,#eaf2ff 70%);border:4px solid var(--blue);touch-action:none;box-sizing:border-box}
+#stick .tick{position:absolute;width:0;height:0;border:9px solid transparent;pointer-events:none;opacity:.45}
+#stick .tick.on{opacity:1}
+#tU{left:77px;top:4px;border-bottom-color:var(--blue)}#tD{left:77px;bottom:4px;border-top-color:var(--blue)}
+#tL{left:4px;top:77px;border-right-color:var(--blue)}#tR{right:4px;top:77px;border-left-color:var(--blue)}
+#knob{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fb0ff,#1e6fff 60%,#1450c0);box-shadow:0 4px 0 #0d3a8f,0 0 0 4px #fff inset;pointer-events:none;transition:transform .06s}
+#stick.live #knob{transition:none}
+#nameIn,#goName{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border:2px solid var(--blue);border-radius:10px;font-size:18px;font-weight:800;text-transform:uppercase;color:var(--blue);background:#fff;text-align:center}
+.board{margin:8px 0 0;font-size:14px}
+.board div{display:flex;justify-content:space-between;padding:3px 2px;border-bottom:1px dashed #c9dcff}
+.board div b{color:var(--blue)}
+.board h4{margin:10px 0 4px;color:var(--blue)}
+#msgBox button.save{margin-top:6px;padding:10px 18px;border:2px solid var(--blue);border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:15px}
 #bombBtn{position:absolute;right:24px;top:36px;width:130px;height:130px;border-radius:50%;border:4px solid var(--blue);background:#ff9ec4;font-weight:900;font-size:17px;color:#6b1236;box-shadow:0 6px 0 #c9dcff;touch-action:none}
 #bombBtn.on{background:#ff6fa6;box-shadow:0 2px 0 #c9dcff}
 #panel{position:fixed;top:0;left:0;bottom:0;width:78%;max-width:320px;background:#fff;border-right:4px solid var(--blue);z-index:20;transform:translateX(-105%);transition:transform .2s;padding:16px;box-sizing:border-box;overflow-y:auto}
@@ -51,7 +60,7 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
   <div id="msg"><div id="msgBox"><h1>FART MAN</h1><p>Drop whoopee cushions. Gas the Sniffers. Find the throne.</p><div class="tap">Tap to start</div></div></div>
 </div>
 <div id="controls">
-  <div id="dpad"><div class="arm" id="aU">&#9650;</div><div class="arm" id="aD">&#9660;</div><div class="arm" id="aL">&#9664;</div><div class="arm" id="aR">&#9654;</div></div>
+  <div id="stick"><i class="tick" id="tU"></i><i class="tick" id="tD"></i><i class="tick" id="tL"></i><i class="tick" id="tR"></i><div id="knob"></div></div>
   <button id="bombBtn">TOOT</button>
 </div>
 <div id="scrim"></div>
@@ -61,6 +70,10 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
   <button class="item" id="mRestart">Restart level</button>
   <button class="item" id="mNew">New game</button>
   <button class="item" id="mSound">Sound: on</button>
+  <details open><summary>Your name</summary>
+  <input id="nameIn" maxlength="12" placeholder="NAME" autocapitalize="characters" autocomplete="off" spellcheck="false">
+  </details>
+  <details id="scoreBox"><summary>High scores</summary><div class="board" id="board">Loading...</div></details>
   <details id="mpBox" open><summary>Multiplayer</summary>
   <p id="mpStatus">Play with up to four phones. Create a room and share the code, or type a code to join.</p>
   <button class="item" id="mCreate">Create room</button>
@@ -249,7 +262,7 @@ function update(dt){
     p.dead-=dt;
     if(p.dead<=0){
       lives--;
-      if(lives<=0){state='over';show('GAS OUT','Final score '+score,'Tap for a new game');}
+      if(lives<=0){state='over';show('GAS OUT','Final score '+score,'Tap for a new game');gameOverScore();}
       else{const keep={speed:p.speed,maxBombs:p.maxBombs,range:p.range};buildLevel(keep);state='ready';show('LEVEL '+level,'Lives left '+lives,'Tap to go');}
       updHud();
     }
@@ -412,6 +425,7 @@ function updHud(){
 function show(t,a,b){msgBox.innerHTML='<h1>'+t+'</h1><p>'+a+'</p><div class="tap">'+b+'</div>';msg.style.display='flex';}
 function hide(){msg.style.display='none';}
 msgBox.addEventListener('pointerdown',e=>{
+  if(e.target.closest('input,button'))return;
   e.preventDefault();audio();
   if(mode==='mp'){if(mp&&mp.ph==='lobby'&&mp.slots.length>=2&&ws&&ws.readyState===1)ws.send('{"t":"start"}');return;}
   if(state==='title'||state==='over'){level=1;lives=3;score=0;buildLevel(null);state='play';hide();fart(0.5,90);}
@@ -427,20 +441,23 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
-const dpad=document.getElementById('dpad');
-const arms={u:document.getElementById('aU'),d:document.getElementById('aD'),l:document.getElementById('aL'),r:document.getElementById('aR')};
+const dpad=document.getElementById('stick'),knob=document.getElementById('knob');
+const arms={u:document.getElementById('tU'),d:document.getElementById('tD'),l:document.getElementById('tL'),r:document.getElementById('tR')};
 function setHeld(d){
   if(mode==='mp'&&d!==held&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:'in',d}));
   held=d;for(const k in arms)arms[k].classList.toggle('on',k===d);}
 function dpadDir(e){
   const r=dpad.getBoundingClientRect();
-  const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
-  if(Math.hypot(dx,dy)<14)return null;
+  let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  const max=r.width/2-38,len=Math.hypot(dx,dy);
+  const k=len>max?max/len:1;
+  knob.style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';
+  if(len<18)return null;
   return Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'u');
 }
-dpad.addEventListener('pointerdown',e=>{e.preventDefault();audio();dpad.setPointerCapture(e.pointerId);setHeld(dpadDir(e));});
+dpad.addEventListener('pointerdown',e=>{e.preventDefault();audio();dpad.setPointerCapture(e.pointerId);dpad.classList.add('live');setHeld(dpadDir(e));});
 dpad.addEventListener('pointermove',e=>{if(dpad.hasPointerCapture(e.pointerId))setHeld(dpadDir(e));});
-['pointerup','pointercancel','lostpointercapture'].forEach(n=>dpad.addEventListener(n,()=>setHeld(null)));
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>dpad.addEventListener(n,()=>{dpad.classList.remove('live');knob.style.transform='';setHeld(null);}));
 const bb=document.getElementById('bombBtn');
 bb.addEventListener('pointerdown',e=>{e.preventDefault();audio();bb.classList.add('on');dropBomb();});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>bb.addEventListener(n,()=>bb.classList.remove('on')));
@@ -469,6 +486,48 @@ document.getElementById('mNew').onclick=()=>{
 document.getElementById('mSound').onclick=e=>{snd=!snd;e.target.textContent='Sound: '+(snd?'on':'off');};
 
 const mpStatus=document.getElementById('mpStatus');
+const nameIn=document.getElementById('nameIn');
+function lsGet(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function cleanName(n){return String(n||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').trim().slice(0,12);}
+nameIn.value=lsGet('fartman-name');
+nameIn.addEventListener('input',()=>{const c=cleanName(nameIn.value);lsSet('fartman-name',c);});
+function myName(){return cleanName(nameIn.value);}
+async function httpBase(){const u=await getServer();return u?u.replace('wss://','https://'):null;}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function loadBoard(){
+  const el=document.getElementById('board');
+  const b=await httpBase();
+  if(!b){el.textContent='Score server not reachable.';return;}
+  try{
+    const d=await (await fetch(b+'/scores',{cache:'no-store'})).json();
+    const list=arr=>arr.length?arr.map((r,i)=>'<div><span>'+(i+1)+'. '+esc(r.name)+'</span><b>'+r.score+'</b></div>').join(''):'<div><span>Nobody yet</span></div>';
+    el.innerHTML='<h4>Solo top scores</h4>'+list(d.solo)+'<h4>Room round wins</h4>'+list(d.wins);
+  }catch(e){el.textContent='Score server not reachable.';}
+}
+document.getElementById('scoreBox').addEventListener('toggle',e=>{if(e.target.open)loadBoard();});
+async function submitScore(name,sc){
+  const b=await httpBase();if(!b)return null;
+  try{const r=await (await fetch(b+'/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,score:sc,level})})).json();return r.ok?r:null;}catch(e){return null;}
+}
+async function gameOverScore(){
+  const sc=score;
+  if(sc<=0)return;
+  const n=myName();
+  if(n){
+    const r=await submitScore(n,sc);
+    if(state==='over')show('GAS OUT','Final score '+sc+(r&&r.rank?'. '+n+' is ranked '+r.rank+' worldwide':''),'Tap for a new game');
+    return;
+  }
+  msgBox.innerHTML='<h1>GAS OUT</h1><p>Final score '+sc+'</p><input id="goName" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" autocomplete="off"><button class="save" id="goSave">Save score</button><div class="tap">Tap here for a new game</div>';
+  document.getElementById('goSave').onclick=async()=>{
+    const v=cleanName(document.getElementById('goName').value);
+    if(!v)return;
+    nameIn.value=v;lsSet('fartman-name',v);
+    const r=await submitScore(v,sc);
+    if(state==='over')show('SAVED',v+' scored '+sc+(r&&r.rank?', ranked '+r.rank+' worldwide':''),'Tap for a new game');
+  };
+}
 async function getServer(){
   if(serverUrl)return serverUrl;
   try{
@@ -485,7 +544,7 @@ async function joinRoom(code){
   leaveRoom();
   mpStatus.textContent='Connecting...';
   const sock=new WebSocket(url);ws=sock;
-  sock.onopen=()=>sock.send(JSON.stringify({t:'join',room:code||''}));
+  sock.onopen=()=>sock.send(JSON.stringify({t:'join',room:code||'',name:myName()}));
   sock.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.t==='err'){mpStatus.textContent=m.m;sock.close();return;}
@@ -504,6 +563,7 @@ function leaveRoom(){
   if(mode==='mp'){mode='solo';mp=null;state='title';buildLevel(null);updHud();show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');}
 }
 let lastPh='';
+function pname(m,s){return (m.names&&m.names[s])||CNAMES[s];}
 function applySnap(m){
   mp=m;
   if(m.grid){
@@ -523,9 +583,9 @@ function applySnap(m){
   const n=m.slots.length;
   if(m.ph==='lobby'){
     enemies=[];heroes=[];
-    show('ROOM '+m.room,'You are '+CNAMES[mySlot]+'. Players in room: '+m.slots.sort().map(s=>CNAMES[s]).join(', '),n>=2?'Tap to start the round':'Waiting for another player');
+    show('ROOM '+m.room,'You are '+CNAMES[mySlot]+'. Players in room: '+m.slots.sort().map(s=>esc(pname(m,s))+' ('+CNAMES[s]+')').join(', '),n>=2?'Tap to start the round':'Waiting for another player');
   }else if(m.ph==='end'){
-    show(m.win>=0?CNAMES[m.win].toUpperCase()+' WINS':'DRAW',m.win===mySlot?'You outlasted the stink':'Next round coming up','');
+    show(m.win>=0?esc(pname(m,m.win)).toUpperCase()+' WINS':'DRAW',m.win===mySlot?'You outlasted the stink':'Next round coming up','');
   }else{
     const meIn=heroes.some(h=>h.slot===mySlot);
     if(!meIn)show('ROOM '+m.room,'You join next round','');else hide();

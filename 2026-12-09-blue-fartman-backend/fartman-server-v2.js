@@ -6,9 +6,62 @@ const W = 15, H = 13, TICK = 0.05, MAXP = 4;
 const DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
 const SPAWNS = [[1, 1], [13, 11], [13, 1], [1, 11]];
 
-const srv = http.createServer((req, res) => {
-  res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
-  res.end('fartman server ok');
+let redis = null;
+const mem = { solo: new Map(), wins: new Map() };
+if (process.env.REDIS_URL) {
+  const { createClient } = require('redis');
+  redis = createClient({ url: process.env.REDIS_URL });
+  redis.on('error', e => console.log('redis', e.message));
+  redis.connect().then(() => console.log('redis connected')).catch(e => { console.log('redis fail', e.message); redis = null; });
+}
+const KSOLO = 'fartman:solo', KWINS = 'fartman:wins';
+function cleanName(n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 12); }
+async function saveSolo(name, score) {
+  if (redis) return redis.zAdd(KSOLO, { score, value: name }, { GT: true });
+  if ((mem.solo.get(name) || 0) < score) mem.solo.set(name, score);
+}
+async function addWin(name) {
+  if (redis) return redis.zIncrBy(KWINS, 1, name);
+  mem.wins.set(name, (mem.wins.get(name) || 0) + 1);
+}
+async function top(key, map) {
+  if (redis) {
+    const r = await redis.zRangeWithScores(key, 0, 9, { REV: true });
+    return r.map(x => ({ name: x.value, score: x.score }));
+  }
+  return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, score]) => ({ name, score }));
+}
+async function rankOf(name) {
+  if (redis) { const r = await redis.zRevRank(KSOLO, name); return r === null ? null : r + 1; }
+  const list = [...mem.solo.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+  const i = list.indexOf(name); return i < 0 ? null : i + 1;
+}
+
+const srv = http.createServer(async (req, res) => {
+  const hdr = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+  try {
+    if (req.method === 'OPTIONS') { res.writeHead(204, hdr); return res.end(); }
+    if (req.url.startsWith('/scores') && req.method === 'GET') {
+      const out = { solo: await top(KSOLO, mem.solo), wins: await top(KWINS, mem.wins) };
+      res.writeHead(200, hdr); return res.end(JSON.stringify(out));
+    }
+    if (req.url.startsWith('/scores') && req.method === 'POST') {
+      let body = '';
+      req.on('data', d => { body += d; if (body.length > 2000) req.destroy(); });
+      req.on('end', async () => {
+        try {
+          const m = JSON.parse(body);
+          const name = cleanName(m.name), score = Math.floor(+m.score);
+          if (!name || !(score > 0) || score > 10000000) { res.writeHead(400, hdr); return res.end('{"ok":false}'); }
+          await saveSolo(name, score);
+          res.writeHead(200, hdr); res.end(JSON.stringify({ ok: true, rank: await rankOf(name) }));
+        } catch (e) { res.writeHead(400, hdr); res.end('{"ok":false}'); }
+      });
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
+    res.end('fartman server ok');
+  } catch (e) { res.writeHead(500, hdr); res.end('{"ok":false}'); }
 });
 const wss = new WebSocketServer({ server: srv });
 const rooms = new Map();
@@ -142,7 +195,11 @@ function step(room) {
   if ((total >= 2 && standing.length <= 1) || (total < 2 && standing.length === 0)) {
     if (room.players.every(p => !p.dead)) {
       room.winner = standing.length === 1 ? standing[0].slot : -1;
-      if (room.winner >= 0) room.wins[room.winner] = (room.wins[room.winner] || 0) + 1;
+      if (room.winner >= 0) {
+        room.wins[room.winner] = (room.wins[room.winner] || 0) + 1;
+        const wc = [...room.clients.values()].find(c => c.slot === room.winner);
+        if (wc && wc.name) addWin(wc.name).catch(() => {});
+      }
       room.phase = 'end';
       room.timer = 3.5;
       room.events.push('end');
@@ -151,7 +208,7 @@ function step(room) {
 }
 
 function snapshot(room) {
-  const msg = { t: 's', room: room.code, ph: room.phase, win: room.winner, wins: room.wins, slots: [...room.clients.values()].map(c => c.slot), ev: room.events };
+  const msg = { t: 's', room: room.code, ph: room.phase, win: room.winner, wins: room.wins, slots: [...room.clients.values()].map(c => c.slot), names: Object.fromEntries([...room.clients.values()].map(c => [c.slot, c.name || ''])), ev: room.events };
   if (room.g) {
     const g = room.g;
     msg.grid = g.grid.map(r => r.join('')).join('');
@@ -184,7 +241,7 @@ wss.on('connection', ws => {
       }
       const used = new Set([...r.clients.values()].map(c => c.slot));
       let slot = 0; while (used.has(slot)) slot++;
-      me = { ws, slot, dir: null, bomb: false };
+      me = { ws, slot, dir: null, bomb: false, name: cleanName(m.name) };
       r.clients.set(ws, me);
       room = r;
       send(ws, { t: 'joined', room: r.code, slot });
