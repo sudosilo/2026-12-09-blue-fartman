@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #hud{flex:1;display:flex;justify-content:flex-end;gap:12px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden}
 #hud span b{color:var(--blue)}
 #stage{position:fixed;top:52px;left:0;right:0;bottom:210px;display:flex;align-items:center;justify-content:center}
-canvas{border:3px solid var(--blue);border-radius:8px;background:#cfe9b0;display:block}
+canvas{border:3px solid var(--blue);border-radius:8px;background:#fff;display:block}
 #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 #msgBox{pointer-events:auto;background:#fff;border:3px solid var(--blue);border-radius:14px;padding:18px 22px;text-align:center;max-width:80%;box-shadow:0 6px 0 #c9dcff}
 #msgBox h1{margin:0 0 6px;font-size:28px;color:var(--blue)}
@@ -44,6 +44,9 @@ summary{font-weight:800;color:var(--blue)}
 details p{font-size:14px;line-height:1.4;margin:8px 0 0}
 #mCode{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border:2px solid var(--blue);border-radius:10px;font-size:20px;font-weight:800;letter-spacing:6px;text-align:center;text-transform:uppercase;color:var(--blue);background:#fff}
 #mpStatus{font-weight:600}
+#packList button{display:block;width:100%;margin:8px 0 0;padding:11px;border:2px solid var(--blue);border-radius:10px;background:#fff;color:var(--blue);font-weight:800;font-size:15px;text-align:left}
+#packList button.sel{background:var(--blue);color:#fff}
+#packList small{display:block;font-weight:500;font-size:12px;opacity:.85}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:middle}
 #scrim{position:fixed;inset:0;background:rgba(30,111,255,.12);z-index:15;display:none}
 #scrim.open{display:block}
@@ -70,6 +73,7 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
   <button class="item" id="mRestart">Restart level</button>
   <button class="item" id="mNew">New game</button>
   <button class="item" id="mSound">Sound: on</button>
+  <details open><summary>Graphics pack</summary><div id="packList"></div></details>
   <details open><summary>Your name</summary>
   <input id="nameIn" maxlength="12" placeholder="NAME" autocapitalize="characters" autocomplete="off" spellcheck="false">
   </details>
@@ -219,7 +223,7 @@ function explode(b){
       const ob=bombAt(nx,ny);if(ob)ob.timer=Math.min(ob.timer,0.05);
     }
   }
-  fart(0.35+b.range*0.05,70+Math.random()*50);
+  boom(b.range);
   updHud();
 }
 function addFlame(x,y,dir){flames.push({x,y,t:0.6,dir,seed:Math.random()*10});}
@@ -262,7 +266,7 @@ function update(dt){
     p.dead-=dt;
     if(p.dead<=0){
       lives--;
-      if(lives<=0){state='over';show('GAS OUT','Final score '+score,'Tap for a new game');gameOverScore();}
+      if(lives<=0){state='over';show(PK.die,'Final score '+score,'Tap for a new game');gameOverScore();}
       else{const keep={speed:p.speed,maxBombs:p.maxBombs,range:p.range};buildLevel(keep);state='ready';show('LEVEL '+level,'Lives left '+lives,'Tap to go');}
       updHud();
     }
@@ -281,7 +285,7 @@ function update(dt){
       level++;score+=500;
       const keep={speed:p.speed,maxBombs:p.maxBombs,range:p.range};
       fart(0.9,60);
-      buildLevel(keep);state='ready';show('FLUSHED','On to level '+level,'Tap to go');
+      buildLevel(keep);state='ready';show(PK.clear,'On to level '+level,'Tap to go');
       return;
     }
   }
@@ -300,10 +304,77 @@ function update(dt){
 }
 function die(){if(p.dead)return;p.dead=1.4;fart(1.1,45);}
 
+function noise(len,type,freq,q,vol){
+  if(!snd||!ac)return;
+  const t=ac.currentTime,n=Math.floor(ac.sampleRate*len),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource();src.buffer=buf;
+  const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;
+  const g=ac.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t);
+}
+function tone(freq,len,type,vol,delay){
+  if(!snd||!ac)return;
+  const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+0.02);
+}
+function boom(r){PK.boom(r||2);}
+function poly(pts){ctx.beginPath();ctx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.closePath();ctx.fill();}
+function litBox(x,y){ctx.strokeStyle='#ffd43b';ctx.lineWidth=0.05;ctx.strokeRect(x+0.05,y+0.05,0.9,0.9);}
+function label(t,x,y,size,col){ctx.fillStyle=col;ctx.font='bold '+size+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y);}
+const PARTY=['#ff4d8d','#ffd43b','#2fb84a','#1e6fff','#a855f7','#ff8a3d'];
+const PACKS={
+  fart:{name:'Fart Man',desc:'Whoopee cushions, green gas, bean crates, Sniffers',title:'FART MAN',tag:'Drop whoopee cushions. Gas the Sniffers. Find the throne.',btn:'TOOT',btnCol:'#ff9ec4',die:'GAS OUT',clear:'FLUSHED',
+    floor:['#cfe9b0','#c4e2a2'],items:{B:'\u{1FAD8}',C:'\u{1F336}\u{FE0F}',S:'\u{1F45F}'},
+    boom:r=>fart(0.35+r*0.05,70+Math.random()*50),
+    hat:(cx,cy,col)=>{ctx.fillStyle=col;ctx.fillRect(cx-0.27,cy-0.24,0.54,0.08);},
+    crate:(x,y)=>drawCrateFart(x,y),bomb:b=>drawCushionFart(b),gas:f=>drawGasFart(f),enemy:e=>drawSnifferFart(e)},
+  confetti:{name:'Confetti Man',desc:'Party poppers, confetti blasts, gift boxes, Party Poopers',title:'CONFETTI MAN',tag:'Pop party poppers. Bury the Party Poopers. Find the cake.',btn:'POP',btnCol:'#ffd43b',die:'PARTY OVER',clear:'CAKE TIME',
+    floor:['#ffe3ef','#ffd6e7'],items:{B:'\u{1F388}',C:'\u{1F38A}',S:'\u{1F6FC}'},
+    boom:r=>{noise(0.25,'highpass',1800,0.7,0.5);tone(880,0.12,'square',0.08,0.05);tone(1320,0.12,'square',0.06,0.12);},
+    hat:(cx,cy,col)=>{ctx.fillStyle=col;poly([cx-0.18,cy-0.28,cx+0.18,cy-0.28,cx,cy-0.7]);ctx.fillStyle='#ffd43b';ctx.beginPath();ctx.arc(cx,cy-0.7,0.07,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(cx-0.1,cy-0.42,0.2,0.04);},
+    crate:(x,y)=>{const c=PARTY[(x*3+y*5)%PARTY.length];ctx.fillStyle=c;ctx.fillRect(x+0.08,y+0.18,0.84,0.76);ctx.fillStyle='#fff';ctx.fillRect(x+0.44,y+0.18,0.12,0.76);ctx.fillRect(x+0.08,y+0.5,0.84,0.1);ctx.beginPath();ctx.ellipse(x+0.38,y+0.14,0.12,0.08,-0.5,0,Math.PI*2);ctx.ellipse(x+0.62,y+0.14,0.12,0.08,0.5,0,Math.PI*2);ctx.fill();},
+    bomb:b=>{const s=1+Math.sin((2.3-b.timer)*14)*0.08;ctx.save();ctx.translate(b.x+0.5,b.y+0.55);ctx.scale(s,s);ctx.rotate(-0.5);ctx.fillStyle='#ffd43b';poly([-0.12,0.3,0.12,0.3,0,-0.32]);ctx.fillStyle='#ff4d8d';ctx.fillRect(-0.09,0.05,0.18,0.06);ctx.fillRect(-0.06,-0.1,0.12,0.05);ctx.strokeStyle='#1e6fff';ctx.lineWidth=0.04;ctx.beginPath();ctx.moveTo(0,0.3);ctx.lineTo(0,0.42);ctx.stroke();ctx.restore();},
+    gas:f=>{ctx.globalAlpha=Math.min(1,f.t/0.35);for(let i=0;i<9;i++){const ang=f.seed*3+i*2.4+clock*4;const rr=0.12+((i*37)%10)/30;ctx.fillStyle=PARTY[i%PARTY.length];ctx.save();ctx.translate(f.x+0.5+Math.cos(ang)*rr,f.y+0.5+Math.sin(ang)*rr);ctx.rotate(ang*2);ctx.fillRect(-0.07,-0.035,0.14,0.07);ctx.restore();}ctx.globalAlpha=1;},
+    enemy:e=>{const [x,y]=posOf(e);const cx=x+0.5,cy=y+0.52+Math.sin(clock*6+e.wob)*0.04;ctx.fillStyle=e.fast?'#6b7280':'#9ca3af';ctx.beginPath();ctx.arc(cx-0.16,cy+0.05,0.2,0,Math.PI*2);ctx.arc(cx+0.16,cy+0.05,0.2,0,Math.PI*2);ctx.arc(cx,cy-0.08,0.24,0,Math.PI*2);ctx.fill();ctx.fillStyle='#222';ctx.beginPath();ctx.arc(cx-0.09,cy-0.06,0.035,0,Math.PI*2);ctx.arc(cx+0.09,cy-0.06,0.035,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#222';ctx.lineWidth=0.035;ctx.beginPath();ctx.arc(cx,cy+0.14,0.08,Math.PI+0.4,-0.4);ctx.stroke();ctx.fillStyle='#1e6fff';ctx.fillRect(cx-0.2,cy+0.25,0.03,0.1);ctx.fillRect(cx,cy+0.27,0.03,0.1);ctx.fillRect(cx+0.17,cy+0.25,0.03,0.1);},
+    exit:(x,y,lit)=>{ctx.fillStyle='#ffb3cf';ctx.fillRect(x+0.15,y+0.5,0.7,0.35);ctx.fillStyle='#fff';ctx.fillRect(x+0.15,y+0.48,0.7,0.08);ctx.fillStyle='#8a5622';ctx.fillRect(x+0.15,y+0.7,0.7,0.05);for(let i=0;i<3;i++){ctx.fillStyle='#1e6fff';ctx.fillRect(x+0.28+i*0.2,y+0.28,0.05,0.2);ctx.fillStyle=lit?'#ff8a3d':'#ccc';ctx.beginPath();ctx.arc(x+0.305+i*0.2,y+0.24,0.04,0,Math.PI*2);ctx.fill();}if(lit)litBox(x,y);}},
+  spam:{name:'Reply All Man',desc:'Reply All envelopes, spam floods, inbox boxes, Phishers',title:'REPLY ALL MAN',tag:'Send Reply All bombs. Flood out the Phishers. Hit Unsubscribe.',btn:'SEND',btnCol:'#bfe0ff',die:'UNSUBSCRIBED',clear:'INBOX ZERO',
+    floor:['#eef2f7','#e3e9f2'],items:{B:'\u{1F4E8}',C:'\u{1F4E2}',S:'⚡'},
+    boom:r=>{tone(1046,0.18,'sine',0.25);tone(1568,0.22,'sine',0.2,0.09);noise(0.15,'bandpass',3000,2,0.15);},
+    hat:(cx,cy,col)=>{ctx.fillStyle=col;ctx.fillRect(cx-0.27,cy-0.3,0.54,0.08);ctx.fillRect(cx-0.05,cy-0.3,0.34,0.05);ctx.fillStyle='#ff4d4d';poly([cx-0.04,cy+0.1,cx+0.04,cy+0.1,cx+0.06,cy+0.32,cx,cy+0.38,cx-0.06,cy+0.32]);},
+    crate:(x,y)=>{ctx.fillStyle='#e9d8b4';ctx.fillRect(x+0.06,y+0.12,0.88,0.82);ctx.fillStyle='#d4bf93';ctx.fillRect(x+0.06,y+0.12,0.88,0.14);ctx.fillStyle='#fff';ctx.fillRect(x+0.22,y+0.45,0.56,0.22);label('INBOX',x+0.5,y+0.57,0.15,'#1e6fff');},
+    bomb:b=>{const s=1+Math.sin((2.3-b.timer)*14)*0.08;ctx.save();ctx.translate(b.x+0.5,b.y+0.52);ctx.scale(s,s);ctx.fillStyle='#fff';ctx.fillRect(-0.32,-0.22,0.64,0.44);ctx.strokeStyle='#1e6fff';ctx.lineWidth=0.05;ctx.strokeRect(-0.32,-0.22,0.64,0.44);ctx.beginPath();ctx.moveTo(-0.32,-0.22);ctx.lineTo(0,0.04);ctx.lineTo(0.32,-0.22);ctx.stroke();ctx.fillStyle='#ff4d4d';ctx.beginPath();ctx.arc(0,0.04,0.09,0,Math.PI*2);ctx.fill();label('!',0,0.05,0.14,'#fff');ctx.restore();},
+    gas:f=>{ctx.globalAlpha=0.9*Math.min(1,f.t/0.35);ctx.fillStyle='rgba(30,111,255,0.25)';ctx.fillRect(f.x,f.y,1,1);const sy=['@','RE:','!!','$$','FW:'];for(let i=0;i<3;i++){const ang=f.seed+i*2.1+clock*3;label(sy[(i+Math.floor(f.seed))%sy.length],f.x+0.5+Math.cos(ang)*0.2,f.y+0.5+Math.sin(ang)*0.2,0.3,i%2?'#ff4d4d':'#1e6fff');}ctx.globalAlpha=1;},
+    enemy:e=>{const [x,y]=posOf(e);const cx=x+0.5,cy=y+0.5+Math.sin(clock*7+e.wob)*0.05;const d=e.dir==='l'?-1:1;ctx.fillStyle=e.fast?'#e05a3a':'#14b8a6';ctx.beginPath();ctx.ellipse(cx,cy,0.3,0.2,0,0,Math.PI*2);ctx.fill();poly([cx-d*0.25,cy,cx-d*0.45,cy-0.18,cx-d*0.45,cy+0.18]);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx+d*0.14,cy-0.05,0.07,0,Math.PI*2);ctx.fill();label('$',cx+d*0.14,cy-0.045,0.12,'#222');ctx.strokeStyle='#555';ctx.lineWidth=0.03;ctx.beginPath();ctx.moveTo(cx+d*0.25,cy-0.42);ctx.lineTo(cx+d*0.25,cy-0.12);ctx.stroke();},
+    exit:(x,y,lit)=>{ctx.fillStyle=lit?'#ff4d4d':'#d9a0a0';ctx.fillRect(x+0.06,y+0.3,0.88,0.4);label('UNSUBSCRIBE',x+0.5,y+0.5,0.11,'#fff');if(lit)litBox(x,y);}},
+  leaf:{name:'Leaf Blower Man',desc:'Leaf blowers at dawn, leaf storms, hedges, HOA inspectors',title:'LEAF BLOWER MAN',tag:'Fire up leaf blowers. Blow away the HOA. Reach the mailbox.',btn:'BLOW',btnCol:'#ffb26b',die:'FINED',clear:'LAWN OF THE MONTH',
+    floor:['#a8dc7a','#9bd36c'],items:{B:'⛽',C:'\u{1F32A}\u{FE0F}',S:'\u{1F45F}'},
+    boom:r=>{noise(0.6,'bandpass',600,1.2,0.6);tone(110,0.5,'sawtooth',0.12);},
+    hat:(cx,cy,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx,cy-0.22,0.27,Math.PI,0);ctx.fill();ctx.fillRect(cx-0.05,cy-0.25,0.38,0.05);ctx.fillStyle='#ff8a3d';ctx.beginPath();ctx.arc(cx-0.27,cy-0.1,0.08,0,Math.PI*2);ctx.arc(cx+0.27,cy-0.1,0.08,0,Math.PI*2);ctx.fill();},
+    crate:(x,y)=>{ctx.fillStyle='#2f7d32';ctx.beginPath();ctx.arc(x+0.3,y+0.55,0.28,0,Math.PI*2);ctx.arc(x+0.7,y+0.55,0.28,0,Math.PI*2);ctx.arc(x+0.5,y+0.35,0.3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#43a047';ctx.beginPath();ctx.arc(x+0.38,y+0.32,0.1,0,Math.PI*2);ctx.arc(x+0.66,y+0.5,0.09,0,Math.PI*2);ctx.arc(x+0.3,y+0.62,0.08,0,Math.PI*2);ctx.fill();},
+    bomb:b=>{const j=Math.sin((2.3-b.timer)*40)*0.02*(2.3-b.timer);const cx=b.x+0.5+j,cy=b.y+0.55;ctx.fillStyle='#ff8a3d';ctx.beginPath();ctx.ellipse(cx-0.05,cy,0.24,0.2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#555';ctx.fillRect(cx+0.12,cy-0.04,0.28,0.08);ctx.fillStyle='#1e6fff';ctx.fillRect(cx-0.2,cy-0.28,0.3,0.06);ctx.fillStyle='#333';ctx.beginPath();ctx.arc(cx-0.1,cy,0.07,0,Math.PI*2);ctx.fill();},
+    gas:f=>{ctx.globalAlpha=Math.min(1,f.t/0.35);const cols=['#d97706','#b45309','#f59e0b','#92400e'];for(let i=0;i<6;i++){const ang=f.seed*2+i*1.9+clock*6;ctx.fillStyle=cols[i%4];ctx.save();ctx.translate(f.x+0.5+Math.cos(ang)*0.25,f.y+0.5+Math.sin(ang*1.3)*0.25);ctx.rotate(ang);ctx.beginPath();ctx.ellipse(0,0,0.12,0.06,0,0,Math.PI*2);ctx.fill();ctx.restore();}ctx.globalAlpha=1;},
+    enemy:e=>{const [x,y]=posOf(e);const cx=x+0.5,cy=y+0.5+Math.sin(clock*5+e.wob)*0.03;ctx.fillStyle=e.fast?'#7c3aed':'#8a5622';ctx.fillRect(cx-0.26,cy-0.32,0.52,0.66);ctx.fillStyle='#fff';ctx.fillRect(cx-0.2,cy-0.2,0.4,0.48);ctx.fillStyle='#9ca3af';ctx.fillRect(cx-0.1,cy-0.38,0.2,0.1);ctx.fillStyle='#222';ctx.beginPath();ctx.arc(cx-0.08,cy-0.06,0.035,0,Math.PI*2);ctx.arc(cx+0.08,cy-0.06,0.035,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#222';ctx.lineWidth=0.03;ctx.beginPath();ctx.moveTo(cx-0.14,cy-0.16);ctx.lineTo(cx-0.03,cy-0.11);ctx.moveTo(cx+0.14,cy-0.16);ctx.lineTo(cx+0.03,cy-0.11);ctx.moveTo(cx-0.08,cy+0.12);ctx.lineTo(cx+0.08,cy+0.12);ctx.stroke();ctx.strokeStyle='#1e6fff';ctx.beginPath();ctx.moveTo(cx-0.14,cy+0.2);ctx.lineTo(cx+0.14,cy+0.2);ctx.stroke();},
+    exit:(x,y,lit)=>{ctx.fillStyle='#8a5622';ctx.fillRect(x+0.46,y+0.5,0.08,0.42);ctx.fillStyle=lit?'#1e6fff':'#9db7e6';ctx.beginPath();ctx.arc(x+0.5,y+0.36,0.22,Math.PI,0);ctx.fill();ctx.fillRect(x+0.28,y+0.36,0.44,0.18);ctx.fillStyle='#ff4d4d';ctx.fillRect(x+0.7,y+0.2,0.05,0.2);if(lit)litBox(x,y);}}
+};
+let PK=PACKS[(()=>{try{return localStorage.getItem('fartman-pack')}catch(e){return null}})()]||PACKS.fart;
+function drawCrate(x,y){PK.crate(x,y);}
+function drawCushion(b){PK.bomb(b);}
+function drawGas(f){PK.gas(f);}
+function drawSniffer(e){PK.enemy(e);}
+function applyPack(){
+  document.getElementById('title').textContent=PK.title;
+  const bb=document.getElementById('bombBtn');bb.textContent=PK.btn;bb.style.background=PK.btnCol;
+  const pl=document.getElementById('packList');
+  pl.innerHTML='';
+  for(const k in PACKS){const P=PACKS[k];const b=document.createElement('button');b.className=P===PK?'sel':'';b.innerHTML=P.name+'<small>'+P.desc+'</small>';b.onclick=()=>{PK=P;try{localStorage.setItem('fartman-pack',k);}catch(e){}applyPack();if(state==='title')show(PK.title,PK.tag,'Tap to start');};pl.appendChild(b);}
+}
 function draw(){
   ctx.setTransform(dpr*tile,0,0,dpr*tile,0,0);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    ctx.fillStyle=(x+y)%2?'#cfe9b0':'#c4e2a2';
+    ctx.fillStyle=(x+y)%2?PK.floor[0]:PK.floor[1];
     ctx.fillRect(x,y,1,1);
     const t=grid[y][x];
     if(t===1)drawWall(x,y);
@@ -322,7 +393,7 @@ function drawWall(x,y){
   ctx.fillStyle='#4f6fa8';ctx.fillRect(x,y+0.9,1,0.1);
   ctx.fillStyle='#1e6fff';ctx.fillRect(x+0.06,y+0.45,0.88,0.06);
 }
-function drawCrate(x,y){
+function drawCrateFart(x,y){
   ctx.fillStyle='#c98b45';ctx.fillRect(x+0.04,y+0.04,0.92,0.92);
   ctx.strokeStyle='#8a5622';ctx.lineWidth=0.07;
   ctx.strokeRect(x+0.08,y+0.08,0.84,0.84);
@@ -331,6 +402,7 @@ function drawCrate(x,y){
   ctx.fillText('BEANS',x+0.5,y+0.3);
 }
 function drawItem(x,y,k){
+  if(k==='E'&&PK.exit){PK.exit(x,y,enemies.length===0);return;}
   if(k==='E'){
     const lit=enemies.length===0;
     ctx.fillStyle=lit?'#ffffff':'#e8e8e8';
@@ -344,9 +416,9 @@ function drawItem(x,y,k){
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(x+0.5,y+0.5,0.38,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#1e6fff';ctx.lineWidth=0.06;ctx.stroke();
   ctx.font='0.48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(k==='B'?'\u{1FAD8}':k==='C'?'\u{1F336}️':'\u{1F45F}',x+0.5,y+0.53);
+  ctx.fillText(PK.items[k],x+0.5,y+0.53);
 }
-function drawCushion(b){
+function drawCushionFart(b){
   const pulse=1+Math.sin((2.3-b.timer)*(10+ (2.3-b.timer)*8))*0.08;
   const cx=b.x+0.5,cy=b.y+0.55,r=0.33*pulse;
   ctx.fillStyle='#ff7fb0';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
@@ -354,7 +426,7 @@ function drawCushion(b){
   ctx.fillStyle='#e0558c';ctx.fillRect(cx-0.07,cy-r-0.14,0.14,0.18);
   ctx.strokeStyle='#1e6fff';ctx.lineWidth=0.04;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
 }
-function drawGas(f){
+function drawGasFart(f){
   const a=Math.min(1,f.t/0.35);
   ctx.globalAlpha=0.85*a;
   for(let i=0;i<4;i++){
@@ -365,7 +437,7 @@ function drawGas(f){
   }
   ctx.globalAlpha=1;
 }
-function drawSniffer(e){
+function drawSnifferFart(e){
   const [x,y]=posOf(e);
   const bob=Math.sin(clock*8+e.wob)*0.04;
   const cx=x+0.5,cy=y+0.52+bob;
@@ -394,7 +466,7 @@ function drawHero(p,col){
   ctx.fillStyle='#ffffff';ctx.fillRect(cx-0.2,cy+0.12,0.4,0.22);
   ctx.fillStyle='#ff5a5a';ctx.fillRect(cx-0.2,cy+0.12,0.4,0.06);
   ctx.fillStyle='#ffd9a8';ctx.beginPath();ctx.arc(cx,cy-0.12,0.26,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle=col;ctx.fillRect(cx-0.27,cy-0.24,0.54,0.08);
+  PK.hat(cx,cy,col);
   const ex=p.face==='l'?-0.05:p.face==='r'?0.05:0;
   const ey=p.face==='u'?-0.04:0;
   if(p.face!=='u'){
@@ -482,7 +554,7 @@ document.getElementById('mRestart').onclick=()=>{
   closeMenu();
 };
 document.getElementById('mNew').onclick=()=>{
-  leaveRoom();state='title';show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');closeMenu();};
+  leaveRoom();state='title';show(PK.title,PK.tag,'Tap to start');closeMenu();};
 document.getElementById('mSound').onclick=e=>{snd=!snd;e.target.textContent='Sound: '+(snd?'on':'off');};
 
 const mpStatus=document.getElementById('mpStatus');
@@ -516,10 +588,10 @@ async function gameOverScore(){
   const n=myName();
   if(n){
     const r=await submitScore(n,sc);
-    if(state==='over')show('GAS OUT','Final score '+sc+(r&&r.rank?'. '+n+' is ranked '+r.rank+' worldwide':''),'Tap for a new game');
+    if(state==='over')show(PK.die,'Final score '+sc+(r&&r.rank?'. '+n+' is ranked '+r.rank+' worldwide':''),'Tap for a new game');
     return;
   }
-  msgBox.innerHTML='<h1>GAS OUT</h1><p>Final score '+sc+'</p><input id="goName" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" autocomplete="off"><button class="save" id="goSave">Save score</button><div class="tap">Tap here for a new game</div>';
+  msgBox.innerHTML='<h1>'+PK.die+'</h1><p>Final score '+sc+'</p><input id="goName" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" autocomplete="off"><button class="save" id="goSave">Save score</button><div class="tap">Tap here for a new game</div>';
   document.getElementById('goSave').onclick=async()=>{
     const v=cleanName(document.getElementById('goName').value);
     if(!v)return;
@@ -556,11 +628,11 @@ async function joinRoom(code){
     }
     if(m.t==='s')applySnap(m);
   };
-  sock.onclose=()=>{if(ws===sock){ws=null;if(mode==='mp'){mode='solo';mp=null;mpStatus.textContent='Left the room.';state='title';buildLevel(null);updHud();show('FART MAN','Disconnected from the room','Tap to play solo');}}};
+  sock.onclose=()=>{if(ws===sock){ws=null;if(mode==='mp'){mode='solo';mp=null;mpStatus.textContent='Left the room.';state='title';buildLevel(null);updHud();show(PK.title,'Disconnected from the room','Tap to play solo');}}};
 }
 function leaveRoom(){
   if(ws){const s=ws;ws=null;s.close();}
-  if(mode==='mp'){mode='solo';mp=null;state='title';buildLevel(null);updHud();show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');}
+  if(mode==='mp'){mode='solo';mp=null;state='title';buildLevel(null);updHud();show(PK.title,PK.tag,'Tap to start');}
 }
 let lastPh='';
 function pname(m,s){return (m.names&&m.names[s])||CNAMES[s];}
@@ -576,7 +648,7 @@ function applySnap(m){
   }
   enemies=[];
   for(const e of m.ev){
-    if(e==='boom')fart(0.4,70+Math.random()*50);
+    if(e==='boom')boom(2);
     if(e==='die')fart(1,45);
     if(e==='pick')blip(520,0.15);
   }
@@ -597,7 +669,7 @@ document.getElementById('mCreate').onclick=()=>joinRoom('');
 document.getElementById('mJoin').onclick=()=>{const c=document.getElementById('mCode').value.trim().toUpperCase();if(c.length===4)joinRoom(c);else mpStatus.textContent='Type the four letter room code first.';};
 document.getElementById('mLeave').onclick=()=>{leaveRoom();closeMenu();};
 
-fit();buildLevel(null);updHud();
+fit();buildLevel(null);updHud();applyPack();if(state==='title')show(PK.title,PK.tag,'Tap to start');
 requestAnimationFrame(loop);
 })();
 </script>
