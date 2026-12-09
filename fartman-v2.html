@@ -33,6 +33,9 @@ canvas{border:3px solid var(--blue);border-radius:8px;background:#cfe9b0;display
 details{border:2px solid var(--blue);border-radius:10px;padding:10px;margin-bottom:10px}
 summary{font-weight:800;color:var(--blue)}
 details p{font-size:14px;line-height:1.4;margin:8px 0 0}
+#mCode{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border:2px solid var(--blue);border-radius:10px;font-size:20px;font-weight:800;letter-spacing:6px;text-align:center;text-transform:uppercase;color:var(--blue);background:#fff}
+#mpStatus{font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:middle}
 #scrim{position:fixed;inset:0;background:rgba(30,111,255,.12);z-index:15;display:none}
 #scrim.open{display:block}
 </style>
@@ -58,6 +61,13 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
   <button class="item" id="mRestart">Restart level</button>
   <button class="item" id="mNew">New game</button>
   <button class="item" id="mSound">Sound: on</button>
+  <details id="mpBox" open><summary>Multiplayer</summary>
+  <p id="mpStatus">Play with up to four phones. Create a room and share the code, or type a code to join.</p>
+  <button class="item" id="mCreate">Create room</button>
+  <input id="mCode" maxlength="4" placeholder="ROOM CODE" autocapitalize="characters" autocomplete="off" spellcheck="false">
+  <button class="item" id="mJoin">Join room</button>
+  <button class="item" id="mLeave">Leave room</button>
+  </details>
   <details><summary>How to play</summary>
   <p>Move with the pad or arrow keys. Tap TOOT or press space to drop a whoopee cushion. It blows a cross of gas that clears crates and knocks out Sniffers. Gas every Sniffer, then stand on the throne to flush to the next level.</p>
   <p>Beans give you one more cushion at a time. Chili makes the gas reach farther. Sneakers make you faster.</p>
@@ -73,6 +83,9 @@ const DIRS={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
 let tile=32,dpr=1;
 let grid,hidden,items,bombs,flames,enemies,p,level=1,lives=3,score=0;
 let state='title',paused=false,held=null,snd=true,ac=null,clock=0;
+let mode='solo',ws=null,mySlot=-1,heroes=[],mp=null,serverUrl=null;
+const COLORS=['#1e6fff','#ff4d4d','#2fb84a','#f2b705'];
+const CNAMES=['Blue','Red','Green','Yellow'];
 
 function fit(){
   const r=stage.getBoundingClientRect();
@@ -164,6 +177,7 @@ function posOf(e){const k=e.moving?e.t:0;return [e.x+(e.tx-e.x)*k,e.y+(e.ty-e.y)
 function cellOf(e){if(!e.moving)return [e.x,e.y];return e.t<0.5?[e.x,e.y]:[e.tx,e.ty];}
 
 function dropBomb(){
+  if(mode==='mp'){if(ws&&ws.readyState===1)ws.send('{"t":"b"}');blip(180,0.08);return;}
   if(state!=='play'||paused||p.dead)return;
   const [cx,cy]=cellOf(p);
   if(bombAt(cx,cy))return;
@@ -286,7 +300,8 @@ function draw(){
   for(const b of bombs)drawCushion(b);
   for(const f of flames)drawGas(f);
   for(const e of enemies)drawSniffer(e);
-  drawHero();
+  if(mode==='mp'){for(const h of heroes)if(h.alive)drawHero(h,COLORS[h.slot]);}
+  else drawHero(p,COLORS[0]);
 }
 function drawWall(x,y){
   ctx.fillStyle='#6f8fc9';ctx.fillRect(x,y,1,1);
@@ -352,7 +367,7 @@ function drawSniffer(e){
   ctx.fillStyle='#b5684a';
   ctx.beginPath();ctx.arc(cx-0.05,cy+0.2,0.03,0,Math.PI*2);ctx.arc(cx+0.05,cy+0.2,0.03,0,Math.PI*2);ctx.fill();
 }
-function drawHero(){
+function drawHero(p,col){
   const [x,y]=posOf(p);
   if(p.dead){
     ctx.globalAlpha=Math.max(0,p.dead/1.4);
@@ -360,13 +375,13 @@ function drawHero(){
   }
   const step=p.moving?Math.sin(p.t*Math.PI*2)*0.05:0;
   const cx=x+0.5,cy=y+0.5+step;
-  ctx.fillStyle='#1e6fff';
+  ctx.fillStyle=col;
   const flip=p.face==='l'?1:p.face==='r'?-1:0;
   ctx.beginPath();ctx.moveTo(cx-0.3,cy-0.05);ctx.lineTo(cx+0.3,cy-0.05);ctx.lineTo(cx+0.36+flip*0.08,cy+0.42);ctx.lineTo(cx-0.36+flip*0.08,cy+0.42);ctx.closePath();ctx.fill();
   ctx.fillStyle='#ffffff';ctx.fillRect(cx-0.2,cy+0.12,0.4,0.22);
   ctx.fillStyle='#ff5a5a';ctx.fillRect(cx-0.2,cy+0.12,0.4,0.06);
   ctx.fillStyle='#ffd9a8';ctx.beginPath();ctx.arc(cx,cy-0.12,0.26,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#1e6fff';ctx.fillRect(cx-0.27,cy-0.24,0.54,0.08);
+  ctx.fillStyle=col;ctx.fillRect(cx-0.27,cy-0.24,0.54,0.08);
   const ex=p.face==='l'?-0.05:p.face==='r'?0.05:0;
   const ey=p.face==='u'?-0.04:0;
   if(p.face!=='u'){
@@ -383,6 +398,13 @@ function drawHero(){
 }
 
 function updHud(){
+  const hud=document.getElementById('hud');
+  if(mode==='mp'){
+    let h='<span>ROOM <b>'+(mp?mp.room:'')+'</b></span>';
+    if(mp)for(const s of mp.slots.slice().sort())h+='<span><i class="dot" style="background:'+COLORS[s]+'"></i><b>'+(mp.wins[s]||0)+'</b></span>';
+    hud.innerHTML=h;return;
+  }
+  if(!document.getElementById('hLvl'))hud.innerHTML='<span>LVL <b id="hLvl"></b></span><span>LIVES <b id="hLives"></b></span><span>PTS <b id="hScore"></b></span>';
   document.getElementById('hLvl').textContent=level;
   document.getElementById('hLives').textContent=lives;
   document.getElementById('hScore').textContent=score;
@@ -391,6 +413,7 @@ function show(t,a,b){msgBox.innerHTML='<h1>'+t+'</h1><p>'+a+'</p><div class="tap
 function hide(){msg.style.display='none';}
 msgBox.addEventListener('pointerdown',e=>{
   e.preventDefault();audio();
+  if(mode==='mp'){if(mp&&mp.ph==='lobby'&&mp.slots.length>=2&&ws&&ws.readyState===1)ws.send('{"t":"start"}');return;}
   if(state==='title'||state==='over'){level=1;lives=3;score=0;buildLevel(null);state='play';hide();fart(0.5,90);}
   else if(state==='ready'){state='play';hide();}
 });
@@ -398,14 +421,17 @@ msgBox.addEventListener('pointerdown',e=>{
 let last=performance.now();
 function loop(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(state==='play'&&!paused)update(dt);else clock+=dt;
+  if(mode==='mp'){clock+=dt;for(const h of heroes)if(h.moving)h.t=Math.min(1,h.t+dt*h.speed);for(const f of flames)f.t-=dt;}
+  else if(state==='play'&&!paused)update(dt);else clock+=dt;
   draw();
   requestAnimationFrame(loop);
 }
 
 const dpad=document.getElementById('dpad');
 const arms={u:document.getElementById('aU'),d:document.getElementById('aD'),l:document.getElementById('aL'),r:document.getElementById('aR')};
-function setHeld(d){held=d;for(const k in arms)arms[k].classList.toggle('on',k===d);}
+function setHeld(d){
+  if(mode==='mp'&&d!==held&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:'in',d}));
+  held=d;for(const k in arms)arms[k].classList.toggle('on',k===d);}
 function dpadDir(e){
   const r=dpad.getBoundingClientRect();
   const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
@@ -423,22 +449,93 @@ const keyMap={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',w:'u',s:'d'
 addEventListener('keydown',e=>{
   audio();
   if(keyMap[e.key]){setHeld(keyMap[e.key]);e.preventDefault();}
-  if(e.key===' '){e.preventDefault();if(state==='play')dropBomb();else msgBox.dispatchEvent(new PointerEvent('pointerdown'));}
+  if(e.key===' '){e.preventDefault();if(state==='play'||mode==='mp')dropBomb();else msgBox.dispatchEvent(new PointerEvent('pointerdown'));}
 });
 addEventListener('keyup',e=>{if(keyMap[e.key]&&held===keyMap[e.key])setHeld(null);});
 
 const panel=document.getElementById('panel'),scrim=document.getElementById('scrim');
-function openMenu(){panel.classList.add('open');scrim.classList.add('open');paused=true;}
+function openMenu(){panel.classList.add('open');scrim.classList.add('open');if(mode==='solo')paused=true;}
 function closeMenu(){panel.classList.remove('open');scrim.classList.remove('open');paused=false;}
 document.getElementById('menuBtn').onclick=()=>panel.classList.contains('open')?closeMenu():openMenu();
 scrim.onclick=closeMenu;
 document.getElementById('mResume').onclick=closeMenu;
 document.getElementById('mRestart').onclick=()=>{
+  if(mode==='mp'){closeMenu();return;}
   if(state==='play'||state==='ready'){const keep={speed:p.speed,maxBombs:p.maxBombs,range:p.range};buildLevel(keep);state='ready';show('LEVEL '+level,'Fresh air, same beans','Tap to go');}
   closeMenu();
 };
-document.getElementById('mNew').onclick=()=>{state='title';show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');closeMenu();};
+document.getElementById('mNew').onclick=()=>{
+  leaveRoom();state='title';show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');closeMenu();};
 document.getElementById('mSound').onclick=e=>{snd=!snd;e.target.textContent='Sound: '+(snd?'on':'off');};
+
+const mpStatus=document.getElementById('mpStatus');
+async function getServer(){
+  if(serverUrl)return serverUrl;
+  try{
+    const t=await (await fetch('fartman-server.json?v='+Date.now(),{cache:'no-store'})).text();
+    const m=t.match(/[a-z0-9.-]+\.up\.railway\.app/i);
+    if(m)serverUrl='wss://'+m[0];
+  }catch(e){}
+  return serverUrl;
+}
+async function joinRoom(code){
+  audio();
+  const url=await getServer();
+  if(!url){mpStatus.textContent='The multiplayer server is not set up yet.';return;}
+  leaveRoom();
+  mpStatus.textContent='Connecting...';
+  const sock=new WebSocket(url);ws=sock;
+  sock.onopen=()=>sock.send(JSON.stringify({t:'join',room:code||''}));
+  sock.onmessage=ev=>{
+    const m=JSON.parse(ev.data);
+    if(m.t==='err'){mpStatus.textContent=m.m;sock.close();return;}
+    if(m.t==='joined'){
+      mode='mp';mySlot=m.slot;paused=false;
+      mpStatus.textContent='In room '+m.room+' as '+CNAMES[m.slot]+'. Share the code '+m.room+' with friends.';
+      document.getElementById('mCode').value=m.room;
+      closeMenu();return;
+    }
+    if(m.t==='s')applySnap(m);
+  };
+  sock.onclose=()=>{if(ws===sock){ws=null;if(mode==='mp'){mode='solo';mp=null;mpStatus.textContent='Left the room.';state='title';buildLevel(null);updHud();show('FART MAN','Disconnected from the room','Tap to play solo');}}};
+}
+function leaveRoom(){
+  if(ws){const s=ws;ws=null;s.close();}
+  if(mode==='mp'){mode='solo';mp=null;state='title';buildLevel(null);updHud();show('FART MAN','Drop whoopee cushions. Gas the Sniffers. Find the throne.','Tap to start');}
+}
+let lastPh='';
+function applySnap(m){
+  mp=m;
+  if(m.grid){
+    grid=[];items=[];
+    for(let y=0;y<H;y++){grid.push([]);items.push([]);for(let x=0;x<W;x++){grid[y].push(+m.grid[y*W+x]);items[y].push(null);}}
+    for(const [x,y,k] of m.items)items[y][x]=k;
+    bombs=m.bombs.map(([x,y,timer])=>({x,y,timer}));
+    flames=m.flames.map(([x,y,t])=>({x,y,t,seed:x*7.3+y*3.1}));
+    heroes=m.pl.map(a=>({slot:a[0],x:a[1],y:a[2],tx:a[3],ty:a[4],t:a[5],moving:!!a[6],face:a[7],speed:a[8],alive:!!a[9],dead:a[10]}));
+  }
+  enemies=[];
+  for(const e of m.ev){
+    if(e==='boom')fart(0.4,70+Math.random()*50);
+    if(e==='die')fart(1,45);
+    if(e==='pick')blip(520,0.15);
+  }
+  const n=m.slots.length;
+  if(m.ph==='lobby'){
+    enemies=[];heroes=[];
+    show('ROOM '+m.room,'You are '+CNAMES[mySlot]+'. Players in room: '+m.slots.sort().map(s=>CNAMES[s]).join(', '),n>=2?'Tap to start the round':'Waiting for another player');
+  }else if(m.ph==='end'){
+    show(m.win>=0?CNAMES[m.win].toUpperCase()+' WINS':'DRAW',m.win===mySlot?'You outlasted the stink':'Next round coming up','');
+  }else{
+    const meIn=heroes.some(h=>h.slot===mySlot);
+    if(!meIn)show('ROOM '+m.room,'You join next round','');else hide();
+  }
+  if(m.ph!==lastPh){lastPh=m.ph;}
+  updHud();
+}
+document.getElementById('mCreate').onclick=()=>joinRoom('');
+document.getElementById('mJoin').onclick=()=>{const c=document.getElementById('mCode').value.trim().toUpperCase();if(c.length===4)joinRoom(c);else mpStatus.textContent='Type the four letter room code first.';};
+document.getElementById('mLeave').onclick=()=>{leaveRoom();closeMenu();};
 
 fit();buildLevel(null);updHud();
 requestAnimationFrame(loop);

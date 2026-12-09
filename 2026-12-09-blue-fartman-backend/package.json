@@ -1,0 +1,15 @@
+{
+  "name": "2026-12-09-blue-fartman-backend",
+  "version": "1.0.0",
+  "private": true,
+  "main": "fartman-server-v1.js",
+  "scripts": {
+    "start": "node fartman-server-v1.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
