@@ -7,18 +7,19 @@ const DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
 const SPAWNS = [[1, 1], [13, 11], [13, 1], [1, 11]];
 
 let redis = null;
-const mem = { solo: new Map(), wins: new Map() };
+const mem = { solo: new Map(), wins: new Map(), infinite: new Map() };
 if (process.env.REDIS_URL) {
   const { createClient } = require('redis');
   redis = createClient({ url: process.env.REDIS_URL });
   redis.on('error', e => console.log('redis', e.message));
   redis.connect().then(() => console.log('redis connected')).catch(e => { console.log('redis fail', e.message); redis = null; });
 }
-const KSOLO = 'fartman:solo', KWINS = 'fartman:wins';
+const KSOLO = 'fartman:solo', KWINS = 'fartman:wins', KINF = 'fartman:infinite';
 function cleanName(n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 12); }
-async function saveSolo(name, score) {
-  if (redis) return redis.zAdd(KSOLO, { score, value: name }, { GT: true });
-  if ((mem.solo.get(name) || 0) < score) mem.solo.set(name, score);
+async function saveSolo(name, score, key, map) {
+  key = key || KSOLO; map = map || mem.solo;
+  if (redis) return redis.zAdd(key, { score, value: name }, { GT: true });
+  if ((map.get(name) || 0) < score) map.set(name, score);
 }
 async function addWin(name) {
   if (redis) return redis.zIncrBy(KWINS, 1, name);
@@ -31,9 +32,10 @@ async function top(key, map) {
   }
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, score]) => ({ name, score }));
 }
-async function rankOf(name) {
-  if (redis) { const r = await redis.zRevRank(KSOLO, name); return r === null ? null : r + 1; }
-  const list = [...mem.solo.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+async function rankOf(name, key, map) {
+  key = key || KSOLO; map = map || mem.solo;
+  if (redis) { const r = await redis.zRevRank(key, name); return r === null ? null : r + 1; }
+  const list = [...map.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
   const i = list.indexOf(name); return i < 0 ? null : i + 1;
 }
 
@@ -42,7 +44,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, hdr); return res.end(); }
     if (req.url.startsWith('/scores') && req.method === 'GET') {
-      const out = { solo: await top(KSOLO, mem.solo), wins: await top(KWINS, mem.wins) };
+      const out = { solo: await top(KSOLO, mem.solo), infinite: await top(KINF, mem.infinite), wins: await top(KWINS, mem.wins) };
       res.writeHead(200, hdr); return res.end(JSON.stringify(out));
     }
     if (req.url.startsWith('/scores') && req.method === 'POST') {
@@ -53,8 +55,10 @@ const srv = http.createServer(async (req, res) => {
           const m = JSON.parse(body);
           const name = cleanName(m.name), score = Math.floor(+m.score);
           if (!name || !(score > 0) || score > 10000000) { res.writeHead(400, hdr); return res.end('{"ok":false}'); }
-          await saveSolo(name, score);
-          res.writeHead(200, hdr); res.end(JSON.stringify({ ok: true, rank: await rankOf(name) }));
+          const inf = m.mode === 'infinite';
+          const key = inf ? KINF : KSOLO, map = inf ? mem.infinite : mem.solo;
+          await saveSolo(name, score, key, map);
+          res.writeHead(200, hdr); res.end(JSON.stringify({ ok: true, rank: await rankOf(name, key, map) }));
         } catch (e) { res.writeHead(400, hdr); res.end('{"ok":false}'); }
       });
       return;
