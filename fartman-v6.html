@@ -9,7 +9,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #top{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#fff;border-bottom:3px solid var(--blue);box-sizing:border-box;z-index:5}
 #menuBtn{width:42px;height:42px;flex:none;border:2px solid var(--blue);border-radius:10px;background:#eaf2ff;font-size:22px;color:var(--blue);line-height:1}
-#title{font-weight:900;color:var(--blue);letter-spacing:1px;font-size:16px;flex:none}
+#title{display:none}
 #hud{flex:1;display:flex;justify-content:flex-end;gap:12px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden}
 #hud span b{color:var(--blue)}
 #stage{position:fixed;top:52px;left:0;right:0;bottom:210px;display:flex;align-items:center;justify-content:center}
@@ -50,6 +50,38 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
 .pick button.sel,#packList button.sel{background:var(--blue);color:#fff}
 .pick small,#packList small{display:block;font-weight:500;font-size:12px;opacity:.85}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:middle}
+.lpl{margin:8px auto;display:inline-block;text-align:left}
+.lp{font-weight:700;font-size:15px;margin:3px 0}
+.lrow{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.lrow button{flex:1;padding:9px 4px;border:2px solid var(--blue);border-radius:10px;background:#fff;color:var(--blue);font-weight:800;font-size:13px}
+.lrow button.sel{background:var(--blue);color:#fff}
+#msgBox button:disabled{opacity:.4}
+#infoBtn{width:42px;height:42px;flex:none;border:2px solid var(--blue);border-radius:50%;background:#fff;font:italic 900 22px Georgia,serif;color:var(--blue);line-height:1}
+#info{position:fixed;inset:0;z-index:50;background:rgba(253,248,236,.97);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#info.open{display:block}
+#infoClose{position:fixed;top:10px;right:10px;width:46px;height:46px;border-radius:50%;border:3px solid var(--blue);background:#fff;color:var(--blue);font-size:24px;font-weight:900;z-index:51}
+#infoBody{max-width:560px;margin:0 auto;padding:22px 20px 60px}
+#infoBody h2{color:var(--blue);margin:8px 0 4px;font-size:26px}
+#infoBody h3{color:var(--blue);margin:20px 0 4px;font-size:17px;border-bottom:2px solid #c9dcff;padding-bottom:4px}
+#infoBody p{font-size:15px;line-height:1.5;margin:6px 0}
+#splash{position:fixed;inset:0;z-index:40;background:radial-gradient(120% 70% at 50% 0%,#ffffff 0%,#eaf2ff 55%,#d6e6ff 100%);overflow:hidden}
+#splash.hide{display:none}
+#spBg{position:absolute;inset:0;width:100%;height:100%}
+#spIn{position:absolute;left:0;right:0;top:0;height:640px;max-height:100%;display:flex;flex-direction:column;align-items:center;padding:28px 18px 0;box-sizing:border-box}
+#spBadge{height:26px;padding:0 14px;border-radius:13px;background:#fff;border:2px solid var(--blue);color:var(--blue);font-weight:800;font-size:12px;letter-spacing:3px;display:flex;align-items:center}
+#spTitle{height:132px;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;margin:10px 0 0}
+#spTitle span{font-weight:900;line-height:.92;color:#fff;letter-spacing:1px;-webkit-text-stroke:3px var(--blue);text-shadow:0 3px 0 #1e6fff,0 6px 0 #1450c0,0 10px 18px rgba(30,111,255,.35);animation:bob 2.6s ease-in-out infinite;display:inline-block}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}
+#spTag{height:44px;width:100%;max-width:420px;text-align:center;font-size:15px;font-weight:600;color:#2b3a55;margin:12px 0 0;overflow:hidden}
+#spPlay{width:100%;max-width:360px;height:64px;margin-top:12px;border-radius:32px;border:4px solid var(--blue);font-size:24px;font-weight:900;letter-spacing:4px;color:#1b2b4d;box-shadow:0 6px 0 #1450c0;flex:none}
+#spPlay:active{transform:translateY(4px);box-shadow:0 2px 0 #1450c0}
+#spFriends{width:100%;max-width:360px;height:52px;margin-top:12px;border-radius:26px;border:3px solid var(--blue);background:#fff;color:var(--blue);font-size:17px;font-weight:900;letter-spacing:1px;box-shadow:0 4px 0 #c9dcff;flex:none}
+.spRow{width:100%;max-width:380px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;flex:none}
+.spRow button{height:40px;border-radius:12px;border:2px solid var(--blue);background:rgba(255,255,255,.85);color:var(--blue);font-weight:800;font-size:12px;padding:0 2px}
+.spRow button.sel{background:var(--blue);color:#fff}
+.spLab{width:100%;max-width:380px;font-size:11px;font-weight:800;letter-spacing:2px;color:#5a6f99;margin-top:12px;height:12px}
+#spLinks{display:flex;gap:10px;margin-top:14px;flex:none}
+#spLinks button{height:38px;padding:0 16px;border-radius:19px;border:2px solid var(--blue);background:#fff;color:var(--blue);font-weight:800;font-size:13px}
 #scrim{position:fixed;inset:0;background:rgba(30,111,255,.12);z-index:15;display:none}
 #scrim.open{display:block}
 </style>
@@ -58,7 +90,8 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
 <div id="top">
   <button id="menuBtn" aria-label="menu">&#9776;</button>
   <div id="title">FART MAN</div>
-  <div id="hud"><span>LVL <b id="hLvl">1</b></span><span>LIVES <b id="hLives">3</b></span><span>PTS <b id="hScore">0</b></span></div>
+  <div id="hud" style="flex:1"><span>LVL <b id="hLvl">1</b></span><span>LIVES <b id="hLives">3</b></span><span>PTS <b id="hScore">0</b></span></div>
+  <button id="infoBtn" aria-label="rules">i</button>
 </div>
 <div id="stage">
   <canvas id="c"></canvas>
@@ -69,8 +102,20 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
   <button id="bombBtn">TOOT</button>
 </div>
 <div id="scrim"></div>
+<div id="info"><button id="infoClose" aria-label="close">&#10005;</button><div id="infoBody"></div></div>
+<div id="splash"><canvas id="spBg"></canvas><div id="spIn">
+  <div id="spBadge">PARTY BLAST ARENA</div>
+  <div id="spTitle"><span id="spTitleT">FART MAN</span></div>
+  <div id="spTag"></div>
+  <button id="spPlay">PLAY</button>
+  <button id="spFriends">PLAY WITH FRIENDS</button>
+  <div class="spLab">MODE</div><div class="spRow" id="spModes"></div>
+  <div class="spLab">LOOK</div><div class="spRow" id="spPacks"></div>
+  <div id="spLinks"><button id="spRules">Rules</button><button id="spScores">High scores</button></div>
+</div></div>
 <div id="panel">
   <h2>Menu</h2>
+  <button class="item" id="mHome">Home screen</button>
   <button class="item" id="mResume">Resume</button>
   <button class="item" id="mRestart">Restart level</button>
   <button class="item" id="mNew">New game</button>
@@ -100,7 +145,7 @@ details p{font-size:14px;line-height:1.4;margin:8px 0 0}
 <script>
 (()=>{
 let W=15,H=13,VW=15,VH=13,camX=0,camY=0;
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const cv=document.getElementById('c');let ctx=cv.getContext('2d');
 const stage=document.getElementById('stage');
 const msg=document.getElementById('msg'),msgBox=document.getElementById('msgBox');
 const DIRS={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
@@ -547,9 +592,20 @@ function applyPack(){
   pl.innerHTML='';
   for(const k in PACKS){const P=PACKS[k];const b=document.createElement('button');b.className=P===PK?'sel':'';b.innerHTML=P.name+'<small>'+P.desc+'</small>';b.onclick=()=>{PK=P;try{localStorage.setItem('fartman-pack',k);}catch(e){}applyPack();if(state==='title')showTitle();};pl.appendChild(b);}
 }
+function heroFx(h,col){
+  if(h.ghost>0)ctx.globalAlpha=0.5;
+  drawHero(h,col);
+  ctx.globalAlpha=1;
+  const [hx,hy]=posOf(h);
+  if(h.shield>0&&(h.shield>2||Math.floor(clock*8)%2)){ctx.strokeStyle=col;ctx.lineWidth=0.06;ctx.beginPath();ctx.arc(hx+0.5,hy+0.5,0.52,0,Math.PI*2);ctx.stroke();}
+  if(h.curse>0){label('\u{1F300}',hx+0.5+Math.cos(clock*5)*0.3,hy-0.15,0.3,'#a855f7');}
+  if(mode==='mp'&&h.slot===mySlot){ctx.fillStyle=col;poly([hx+0.4,hy-0.42,hx+0.6,hy-0.42,hx+0.5,hy-0.28]);}
+}
 function computeCam(){
-  if(mode==='mp'||!p){camX=0;camY=0;return;}
-  const [px,py]=posOf(p);
+  let f=p;
+  if(mode==='mp')f=heroes.find(h=>h.slot===mySlot&&h.alive)||null;
+  if(!f){camX=Math.max(0,(W-VW)/2);camY=Math.max(0,(H-VH)/2);return;}
+  const [px,py]=posOf(f);
   camX=Math.max(0,Math.min(W-VW,px+0.5-VW/2));
   camY=Math.max(0,Math.min(H-VH,py+0.5-VH/2));
 }
@@ -575,15 +631,8 @@ function draw(){
     drawSniffer(e);
     if(e.sleep)label('z',ex+0.78,ey+0.12+Math.sin(clock*3+e.wob)*0.06,0.3,'#1e6fff');
   }
-  if(mode==='mp'){for(const h of heroes)if(h.alive)drawHero(h,COLORS[h.slot]);}
-  else if(p){
-    if(p.ghost>0)ctx.globalAlpha=0.5;
-    drawHero(p,COLORS[0]);
-    ctx.globalAlpha=1;
-    const [hx,hy]=posOf(p);
-    if(p.shield>0&&(p.shield>2||Math.floor(clock*8)%2)){ctx.strokeStyle='#1e6fff';ctx.lineWidth=0.06;ctx.beginPath();ctx.arc(hx+0.5,hy+0.5,0.52,0,Math.PI*2);ctx.stroke();}
-    if(p.curse>0){label('\u{1F300}',hx+0.5+Math.cos(clock*5)*0.3,hy-0.15,0.3,'#a855f7');}
-  }
+  if(mode==='mp'){for(const h of heroes)if(h.alive)heroFx(h,COLORS[h.slot]);}
+  else if(p)heroFx(p,COLORS[0]);
   if(gm==='infinite'&&mode==='solo'&&smellY>camY){
     ctx.globalAlpha=0.6;ctx.fillStyle=PK.btnCol;
     ctx.fillRect(0,camY,W,smellY-camY);
@@ -711,12 +760,24 @@ function updHud(){
   else parts=[['LVL',level],['LIVES',lives],['PTS',score]];
   hud.innerHTML=parts.map(a=>'<span>'+a[0]+' <b>'+a[1]+'</b></span>').join('');
 }
-function show(t,a,b){msgBox.innerHTML='<h1>'+t+'</h1><p>'+a+'</p><div class="tap">'+b+'</div>';msg.style.display='flex';}
+let lastMsg='';
+function setMsg(html){if(html!==lastMsg){msgBox.innerHTML=html;lastMsg=html;}msg.style.display='flex';}
+function show(t,a,b){setMsg('<h1>'+t+'</h1><p>'+a+'</p>'+(b?'<div class="tap">'+b+'</div>':''));}
+msgBox.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const act=el.dataset.act;
+  if(!ws||ws.readyState!==1)return;
+  if(act==='bot+')ws.send('{"t":"bot","add":true}');
+  if(act==='bot-')ws.send('{"t":"bot","add":false}');
+  if(act==='start')ws.send('{"t":"start"}');
+  if(act.startsWith('size:'))ws.send(JSON.stringify({t:'size',size:act.slice(5)}));
+  blip(400,0.06);
+});
 function hide(){msg.style.display='none';}
 msgBox.addEventListener('pointerdown',e=>{
   if(e.target.closest('input,button'))return;
   e.preventDefault();audio();
-  if(mode==='mp'){if(mp&&mp.ph==='lobby'&&mp.slots.length>=2&&ws&&ws.readyState===1)ws.send('{"t":"start"}');return;}
+  if(mode==='mp')return;
   if(state==='title'||state==='over'){startGame();}
   else if(state==='ready'){state='play';hide();}
 });
@@ -727,6 +788,7 @@ function loop(now){
   if(mode==='mp'){clock+=dt;for(const h of heroes)if(h.moving)h.t=Math.min(1,h.t+dt*h.speed);for(const f of flames)f.t-=dt;}
   else if(state==='play'&&!paused)update(dt);else clock+=dt;
   draw();
+  splashFrame(dt);
   requestAnimationFrame(loop);
 }
 
@@ -834,7 +896,7 @@ async function joinRoom(code){
   leaveRoom();
   mpStatus.textContent='Connecting...';
   const sock=new WebSocket(url);ws=sock;
-  sock.onopen=()=>sock.send(JSON.stringify({t:'join',room:code||'',name:myName()}));
+  sock.onopen=()=>sock.send(JSON.stringify({t:'join',room:code||'',name:myName(),size:mapSize}));
   sock.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.t==='err'){mpStatus.textContent=m.m;sock.close();return;}
@@ -856,27 +918,36 @@ let lastPh='';
 function pname(m,s){return (m.names&&m.names[s])||CNAMES[s];}
 function applySnap(m){
   mp=m;
-  if(W!==15||H!==13||VW!==15||VH!==13)setSize(15,13);
+  const mw=m.w||15,mh=m.h||13;
+  if(W!==mw||H!==mh)setSize(mw,mh);
   if(m.grid){
     grid=[];items=[];
     for(let y=0;y<H;y++){grid.push([]);items.push([]);for(let x=0;x<W;x++){grid[y].push(+m.grid[y*W+x]);items[y].push(null);}}
     for(const [x,y,k] of m.items)items[y][x]=k;
     bombs=m.bombs.map(([x,y,timer])=>({x,y,timer}));
     flames=m.flames.map(([x,y,t])=>({x,y,t,seed:x*7.3+y*3.1}));
-    heroes=m.pl.map(a=>({slot:a[0],x:a[1],y:a[2],tx:a[3],ty:a[4],t:a[5],moving:!!a[6],face:a[7],speed:a[8],alive:!!a[9],dead:a[10]}));
+    heroes=m.pl.map(a=>({slot:a[0],x:a[1],y:a[2],tx:a[3],ty:a[4],t:a[5],moving:!!a[6],face:a[7],speed:a[8],alive:!!a[9],dead:a[10],shield:a[11]||0,ghost:a[12]||0,curse:a[13]||0}));
   }
   enemies=[];
   for(const e of m.ev){
     if(e==='boom')boom(2);
     if(e==='die')fart(1,45);
     if(e==='pick')blip(520,0.15);
+    if(e==='curse')fart(0.6,50);
   }
   const n=m.slots.length;
   if(m.ph==='lobby'){
     enemies=[];heroes=[];
-    show('ROOM '+m.room,'You are '+CNAMES[mySlot]+'. Players in room: '+m.slots.sort().map(s=>esc(pname(m,s))+' ('+CNAMES[s]+')').join(', '),n>=2?'Tap to start the round':'Waiting for another player');
+    const bots=m.bots||[];
+    const list=m.slots.slice().sort().map(s=>'<div class="lp"><i class="dot" style="background:'+COLORS[s]+'"></i>'+(bots.includes(s)?'Bot':esc(pname(m,s)))+(s===mySlot?' (you)':'')+'</div>').join('');
+    const sz=m.size||'normal';
+    setMsg('<h1>ROOM '+m.room+'</h1><p>Share this code with friends, or fill the room with bots.</p><div class="lpl">'+list+'</div>'+
+      '<div class="lrow"><button data-act="bot+"'+(n>=4?' disabled':'')+'>Add bot</button><button data-act="bot-"'+(bots.length?'':' disabled')+'>Remove bot</button></div>'+
+      '<div class="lrow">'+['small','normal','big','huge'].map(k=>'<button data-act="size:'+k+'" class="'+(k===sz?'sel':'')+'">'+SIZES[k][2]+'</button>').join('')+'</div>'+
+      '<button class="save" data-act="start"'+(n>=2?'':' disabled')+'>'+(n>=2?'Start round':'Need another player or a bot')+'</button>');
   }else if(m.ph==='end'){
-    show(m.win>=0?esc(pname(m,m.win)).toUpperCase()+' WINS':'DRAW',m.win===mySlot?'You outlasted the stink':'Next round coming up','');
+    const wn=m.win>=0?((m.bots||[]).includes(m.win)?CNAMES[m.win]+' bot':pname(m,m.win)):'';
+    show(m.win>=0?esc(wn).toUpperCase()+' WINS':'DRAW',m.win===mySlot?'You outlasted everyone':'Next round coming up','');
   }else{
     const meIn=heroes.some(h=>h.slot===mySlot);
     if(!meIn)show('ROOM '+m.room,'You join next round','');else hide();
@@ -919,8 +990,90 @@ function renderMenus(){
   pickBtns(document.getElementById('puzList'),PUZZLES.map((P,i)=>({label:(i+1)+'. '+P.name+(i<career.puz?' ✔':''),sub:'Ammo '+P.n+', blast '+P.r,sel:i===puzIdx&&gm==='puzzle',off:i>career.puz,go:()=>{puzIdx=i;gm='puzzle';lsSet('fartman-mode','puzzle');if(mode==='mp')leaveRoom();renderMenus();showTitle();updHud();closeMenu();}})));
 }
 document.getElementById('menuBtn').addEventListener('click',renderMenus);
+const info=document.getElementById('info');
+function infoHtml(){
+  const P=PK;
+  return '<h2>How '+esc(P.name)+' works</h2>'+
+  '<h3>The goal</h3><p>The arena is a grid. Solid blocks never break. Crates break when a blast hits them. Clear out the enemies, then step onto the exit tile hidden under one of the crates to finish the level.</p>'+
+  '<h3>Moving</h3><p>Drag the joystick toward a direction to walk one tile at a time. You move along rows and columns, never diagonally. On a keyboard, use the arrow keys or W A S D.</p>'+
+  '<h3>Bombs</h3><p>Tap '+P.btn+' to drop a bomb on your tile. After a short fuse it bursts in a plus shape, reaching a set number of tiles up, down, left and right. A blast stops at solid blocks, and at the first crate it breaks. Anything caught in a blast is knocked out, and that includes you. A blast that touches another bomb sets it off right away, so chain reactions happen. You can walk off a bomb you just dropped, but you cannot walk back onto it.</p>'+
+  '<h3>Enemies</h3><p>Enemies wander the arena. Touching one costs you a life. The red ones are faster and come after you.</p>'+
+  '<h3>Power ups</h3><p>Some crates hide power ups. Walk over one to grab it. More bombs lets you have more bombs out at once. Longer blast stretches your reach. Faster feet speeds you up. Kick lets you slide a bomb by walking into it. Shield means nothing hurts you for a while. Ghost lets you walk through crates for a while. Pierce makes your blasts punch through crates. A heart is an extra life. The purple swirl is a curse that flips your controls for a while, so leave it alone.</p>'+
+  '<h3>Modes</h3><p>Classic is endless levels with a map size you choose. Career saves your progress, pays coins for every stage, and the shop sells upgrades you start each stage with. Puzzle gives you limited ammo against sleeping enemies. Every one must be knocked out before the exit works. Infinite is an endless dig downward while a cloud creeps down from above, faster the deeper you go.</p>'+
+  '<h3>Playing with friends</h3><p>Open the menu, then Create room, and share the four letter code. Friends type it in and tap Join room, on Android or iPhone, right in the browser. Fill empty spots with bots. Each round is last one standing. Every player picks their own look, so one phone can show the party version while another shows the office version of the same match.</p>';
+}
+function openInfo(){document.getElementById('infoBody').innerHTML=infoHtml();info.classList.add('open');info.scrollTop=0;if(mode==='solo')paused=true;}
+function closeInfo(){info.classList.remove('open');if(!panel.classList.contains('open'))paused=false;}
+document.getElementById('infoBtn').onclick=openInfo;
+document.getElementById('infoClose').onclick=closeInfo;
+
+const splash=document.getElementById('splash'),spBg=document.getElementById('spBg');
+function fitTitle(){
+  const el=document.getElementById('spTitleT');
+  el.textContent=PK.title;
+  const box=document.getElementById('spTitle');
+  let fs=72;el.style.fontSize=fs+'px';
+  while(fs>26&&(el.scrollWidth>box.clientWidth-10||el.offsetHeight>box.clientHeight)){fs-=2;el.style.fontSize=fs+'px';}
+}
+function renderSplash(){
+  fitTitle();
+  document.getElementById('spTag').textContent=MODE_INFO[gm]()[1];
+  const bp=document.getElementById('spPlay');bp.style.background=PK.btnCol;
+  pickBtns(document.getElementById('spModes'),Object.keys(MODES).map(k=>({label:MODES[k],sel:k===gm,go:()=>{gm=k;lsSet('fartman-mode',k);renderSplash();renderMenus();showTitle();updHud();}})));
+  pickBtns(document.getElementById('spPacks'),Object.keys(PACKS).map(k=>({label:PACKS[k].name.replace(' Man',''),sel:PACKS[k]===PK,go:()=>{PK=PACKS[k];lsSet('fartman-pack',k);applyPack();renderSplash();renderMenus();}})));
+}
+function openSplash(){if(mode==='mp')leaveRoom();renderSplash();splash.classList.remove('hide');paused=true;}
+function closeSplash(){splash.classList.add('hide');paused=false;}
+document.getElementById('spPlay').onclick=()=>{audio();closeSplash();startGame();};
+document.getElementById('spFriends').onclick=()=>{audio();closeSplash();showTitle();openMenu();const mb=document.getElementById('mpBox');mb.open=true;setTimeout(()=>mb.scrollIntoView({block:'start'}),50);};
+document.getElementById('spRules').onclick=openInfo;
+document.getElementById('spScores').onclick=()=>{closeSplash();openMenu();const sb=document.getElementById('scoreBox');sb.open=true;loadBoard();setTimeout(()=>sb.scrollIntoView({block:'start'}),50);};
+document.getElementById('mHome').onclick=()=>{closeMenu();openSplash();};
+
+const sctx=spBg.getContext('2d');
+const demo={hero:{x:2,y:0,tx:3,ty:0,t:0,moving:true,face:'r',speed:2.4},foe:{x:9,y:0,tx:9,ty:0,t:0,moving:false,wob:1,fast:false,dir:'l'},bombs:[],gas:[],puffs:[],cd:1.5,dir:1};
+for(let i=0;i<14;i++)demo.puffs.push({x:Math.random(),y:Math.random(),s:0.5+Math.random()*0.9,v:0.01+Math.random()*0.02,seed:Math.random()*10});
+function splashFrame(dt){
+  if(splash.classList.contains('hide'))return;
+  const r=spBg.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  if(spBg.width!==Math.round(r.width*d)||spBg.height!==Math.round(r.height*d)){spBg.width=Math.round(r.width*d);spBg.height=Math.round(r.height*d);}
+  const save=ctx;ctx=sctx;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,spBg.width,spBg.height);
+  const T=Math.max(34,Math.min(56,r.width/9))*d;
+  const cols=Math.ceil(spBg.width/T)+1;
+  for(const pf of demo.puffs){
+    pf.y-=pf.v*dt;if(pf.y<-0.1){pf.y=1.1;pf.x=Math.random();}
+    ctx.setTransform(T*pf.s,0,0,T*pf.s,pf.x*spBg.width,pf.y*spBg.height);
+    ctx.globalAlpha=0.14;ctx.fillStyle=PK.btnCol;ctx.beginPath();ctx.arc(0,0,0.5,0,Math.PI*2);ctx.arc(0.35,0.1,0.38,0,Math.PI*2);ctx.arc(-0.35,0.12,0.34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  }
+  const rows=3,top=spBg.height-T*rows;
+  ctx.setTransform(T,0,0,T,0,top);
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    ctx.fillStyle=(x+y)%2?PK.floor[0]:PK.floor[1];ctx.fillRect(x,y,1,1);
+    if(y===2)drawWall(x,y);
+    else if(y===0&&(x%4===0))PK.crate(x,y);
+  }
+  ctx.setTransform(T,0,0,T,0,top+T);
+  const h=demo.hero;
+  h.t+=dt*h.speed;
+  if(h.t>=1){h.x=h.tx;h.t=0;let nx=h.x+demo.dir;if(nx<1||nx>cols-3){demo.dir*=-1;nx=h.x+demo.dir;}h.tx=nx;h.face=demo.dir>0?'r':'l';}
+  h.y=0;h.ty=0;
+  demo.cd-=dt;
+  if(demo.cd<=0){demo.cd=2.2+Math.random();demo.bombs.push({x:h.x,y:0,timer:1.6});}
+  for(const b of demo.bombs){b.timer-=dt;}
+  for(const b of demo.bombs.filter(b=>b.timer<=0)){for(let k=-2;k<=2;k++)demo.gas.push({x:b.x+k,y:0,t:0.7,seed:Math.random()*10});}
+  demo.bombs=demo.bombs.filter(b=>b.timer>0);
+  for(const g of demo.gas)g.t-=dt;
+  demo.gas=demo.gas.filter(g=>g.t>0);
+  for(const b of demo.bombs)PK.bomb({x:b.x,y:b.y,timer:b.timer+0.7});
+  demo.foe.x=cols-3;demo.foe.tx=demo.foe.x;
+  PK.enemy(demo.foe);
+  drawHero(h,'#1e6fff');
+  for(const g of demo.gas)PK.gas(g);
+  ctx=save;
+}
 puzIdx=Math.min(career.puz,PUZZLES.length-1);
-fit();applyPack();renderMenus();showTitle();updHud();
+fit();applyPack();renderMenus();showTitle();updHud();openSplash();
 requestAnimationFrame(loop);
 })();
 </script>

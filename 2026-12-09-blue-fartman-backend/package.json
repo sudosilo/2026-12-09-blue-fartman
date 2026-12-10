@@ -2,9 +2,9 @@
   "name": "2026-12-09-blue-fartman-backend",
   "version": "1.0.0",
   "private": true,
-  "main": "fartman-server-v2.js",
+  "main": "fartman-server-v3.js",
   "scripts": {
-    "start": "node fartman-server-v2.js"
+    "start": "node fartman-server-v3.js"
   },
   "engines": {
     "node": ">=18"
