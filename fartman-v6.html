@@ -27,6 +27,7 @@ canvas{border:3px solid var(--blue);border-radius:8px;background:#fff;display:bl
 #tL{left:4px;top:77px;border-right-color:var(--blue)}#tR{right:4px;top:77px;border-left-color:var(--blue)}
 #knob{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fb0ff,#1e6fff 60%,#1450c0);box-shadow:0 4px 0 #0d3a8f,0 0 0 4px #fff inset;pointer-events:none;transition:transform .06s}
 #stick.live #knob{transition:none}
+#controls{touch-action:none}
 #nameIn,#goName{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border:2px solid var(--blue);border-radius:10px;font-size:18px;font-weight:800;text-transform:uppercase;color:var(--blue);background:#fff;text-align:center}
 .board{margin:8px 0 0;font-size:14px}
 .board div{display:flex;justify-content:space-between;padding:3px 2px;border-bottom:1px dashed #c9dcff}
@@ -152,7 +153,7 @@ const DIRS={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
 const FLIP={u:'d',d:'u',l:'r',r:'l'};
 let tile=32,dpr=1;
 let grid,hidden,items,bombs,flames,enemies,p,level=1,lives=3,score=0;
-let state='title',paused=false,held=null,snd=true,ac=null,clock=0;
+let stickV=null,lastAx=null,state='title',paused=false,held=null,snd=true,ac=null,clock=0;
 let mode='solo',ws=null,mySlot=-1,heroes=[],mp=null,serverUrl=null;
 const COLORS=['#1e6fff','#ff4d4d','#2fb84a','#f2b705'];
 const CNAMES=['Blue','Red','Green','Yellow'];
@@ -405,6 +406,25 @@ function enemyChoose(e){
   return opts[Math.floor(Math.random()*opts.length)];
 }
 function hd(){return held&&p.curse>0?FLIP[held]:held;}
+function axisDir(ax,v){return ax==='x'?(v>0?'r':'l'):(v>0?'d':'u');}
+function svec(){let vx=stickV.x,vy=stickV.y;if(p.curse>0){vx=-vx;vy=-vy;}return [vx,vy];}
+function pchoose(e){
+  if(!stickV)return hd();
+  const [vx,vy]=svec();
+  const m=Math.hypot(vx,vy);if(m<0.01)return null;
+  const ux=Math.abs(vx)/m,uy=Math.abs(vy)/m;
+  const dX=axisDir('x',vx),dY=axisDir('y',vy);
+  let order;
+  if(ux>0.38&&uy>0.38)order=lastAx==='x'?[dY,dX]:[dX,dY];
+  else order=ux>uy?[dX,dY]:[dY,dX];
+  const sec=order[1]===dX?ux:uy;
+  for(let i=0;i<order.length;i++){
+    if(i===1&&sec<0.2)break;
+    const [dx,dy]=DIRS[order[i]];
+    if(popen(e.x+dx,e.y+dy)){lastAx=(order[i]==='l'||order[i]==='r')?'x':'y';return order[i];}
+  }
+  return order[0];
+}
 
 function finalOver(){
   state='over';
@@ -467,12 +487,18 @@ function update(dt){
   if(p.shield>0)p.shield-=dt;
   if(p.ghost>0)p.ghost-=dt;
   if(p.curse>0)p.curse-=dt;
-  if(!p.moving&&p.kick&&hd()){
-    const [dx,dy]=DIRS[hd()];
+  const kd=!p.moving&&p.kick?pchoose(p):null;
+  if(kd){
+    const [dx,dy]=DIRS[kd];
     const b=bombAt(p.x+dx,p.y+dy);
     if(b&&!b.kdx&&!b.kdy&&open(b.x+dx,b.y+dy)){b.kdx=dx;b.kdy=dy;b.kt=0;blip(240,0.08);}
   }
-  const arrived=stepMover(p,dt,hd);
+  if(p.moving&&p.dir){
+    let w=hd();
+    if(stickV){const [vx,vy]=svec();w=Math.abs(vx)>Math.abs(vy)?axisDir('x',vx):axisDir('y',vy);}
+    if(w&&w===FLIP[p.dir]){const ox=p.x,oy=p.y;p.x=p.tx;p.y=p.ty;p.tx=ox;p.ty=oy;p.t=1-p.t;p.dir=w;p.face=w;}
+  }
+  const arrived=stepMover(p,dt,pchoose);
   if(arrived){
     const it=items[p.y][p.x];
     if(it&&it!=='E'){
@@ -496,7 +522,7 @@ function update(dt){
       if(p.y>lastDepth){score+=10*(p.y-lastDepth);lastDepth=p.y;depth=p.y-1;updHud();}
     }
   }
-  if(!p.moving&&hd())stepMover(p,0,hd);
+  if(!p.moving&&pchoose(p))stepMover(p,0,pchoose);
   for(const e of enemies){
     stepMover(e,dt,enemyChoose);
     if(!e.moving)stepMover(e,0,enemyChoose);
@@ -792,7 +818,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
-const dpad=document.getElementById('stick'),knob=document.getElementById('knob');
+const dpad=document.getElementById('stick'),knob=document.getElementById('knob'),bb=document.getElementById('bombBtn');
 const arms={u:document.getElementById('tU'),d:document.getElementById('tD'),l:document.getElementById('tL'),r:document.getElementById('tR')};
 function setHeld(d){
   if(mode==='mp'&&d!==held&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:'in',d}));
@@ -803,13 +829,21 @@ function dpadDir(e){
   const max=r.width/2-38,len=Math.hypot(dx,dy);
   const k=len>max?max/len:1;
   knob.style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';
-  if(len<18)return null;
-  return Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'u');
+  if(len<14){stickV=null;return null;}
+  const n=Math.min(1,len/max);
+  stickV={x:dx/len*n,y:dy/len*n};
+  const ax=Math.abs(dx),ay=Math.abs(dy);
+  if(held==='l'||held==='r'){if(ay>ax*1.25)return dy>0?'d':'u';return dx>0?'r':'l';}
+  if(held==='u'||held==='d'){if(ax>ay*1.25)return dx>0?'r':'l';return dy>0?'d':'u';}
+  return ax>ay?(dx>0?'r':'l'):(dy>0?'d':'u');
 }
-dpad.addEventListener('pointerdown',e=>{e.preventDefault();audio();dpad.setPointerCapture(e.pointerId);dpad.classList.add('live');setHeld(dpadDir(e));});
-dpad.addEventListener('pointermove',e=>{if(dpad.hasPointerCapture(e.pointerId))setHeld(dpadDir(e));});
-['pointerup','pointercancel','lostpointercapture'].forEach(n=>dpad.addEventListener(n,()=>{dpad.classList.remove('live');knob.style.transform='';setHeld(null);}));
-const bb=document.getElementById('bombBtn');
+const ctl=document.getElementById('controls');let stickId=null;
+ctl.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#bombBtn')||stickId!==null)return;
+  const br=bb.getBoundingClientRect();if(e.clientX>br.left-20)return;
+  e.preventDefault();audio();stickId=e.pointerId;ctl.setPointerCapture(e.pointerId);dpad.classList.add('live');setHeld(dpadDir(e));});
+ctl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)setHeld(dpadDir(e));});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>ctl.addEventListener(n,e=>{if(e.pointerId!==stickId)return;stickId=null;dpad.classList.remove('live');knob.style.transform='';stickV=null;setHeld(null);}));
 bb.addEventListener('pointerdown',e=>{e.preventDefault();audio();bb.classList.add('on');dropBomb();});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>bb.addEventListener(n,()=>bb.classList.remove('on')));
 
@@ -995,7 +1029,7 @@ function infoHtml(){
   const P=PK;
   return '<h2>How '+esc(P.name)+' works</h2>'+
   '<h3>The goal</h3><p>The arena is a grid. Solid blocks never break. Crates break when a blast hits them. Clear out the enemies, then step onto the exit tile hidden under one of the crates to finish the level.</p>'+
-  '<h3>Moving</h3><p>Drag the joystick toward a direction to walk one tile at a time. You move along rows and columns, never diagonally. On a keyboard, use the arrow keys or W A S D.</p>'+
+  '<h3>Moving</h3><p>Drag the joystick any direction to walk. Pushing at an angle zigzags you along the diagonal and slides you around corners. Pull the other way mid step to turn back instantly. On a keyboard, use the arrow keys or W A S D.</p>'+
   '<h3>Bombs</h3><p>Tap '+P.btn+' to drop a bomb on your tile. After a short fuse it bursts in a plus shape, reaching a set number of tiles up, down, left and right. A blast stops at solid blocks, and at the first crate it breaks. Anything caught in a blast is knocked out, and that includes you. A blast that touches another bomb sets it off right away, so chain reactions happen. You can walk off a bomb you just dropped, but you cannot walk back onto it.</p>'+
   '<h3>Enemies</h3><p>Enemies wander the arena. Touching one costs you a life. The red ones are faster and come after you.</p>'+
   '<h3>Power ups</h3><p>Some crates hide power ups. Walk over one to grab it. More bombs lets you have more bombs out at once. Longer blast stretches your reach. Faster feet speeds you up. Kick lets you slide a bomb by walking into it. Shield means nothing hurts you for a while. Ghost lets you walk through crates for a while. Pierce makes your blasts punch through crates. A heart is an extra life. The purple swirl is a curse that flips your controls for a while, so leave it alone.</p>'+
